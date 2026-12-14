@@ -1,0 +1,46 @@
+name: Render Narration MP3
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: 'گوینده فارسی (مرد: fa-IR-FaridNeural | زن: fa-IR-DilaraNeural)'
+        required: true
+        default: 'fa-IR-FaridNeural'
+      rate:
+        description: 'سرعت خواندن (مثلاً +0% یا +5% یا -5%)'
+        required: true
+        default: '+0%'
+  push:
+    paths:
+      - 'narration.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  build-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install edge-tts
+        run: pip install edge-tts
+
+      - name: Synthesize Persian voiceover
+        run: |
+          VOICE="${{ github.event.inputs.voice || 'fa-IR-FaridNeural' }}"
+          RATE="${{ github.event.inputs.rate || '+0%' }}"
+          edge-tts --voice "$VOICE" --rate="$RATE" --file narration.txt --write-media narration.mp3
+
+      - name: Upload audio artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nooktebin-narration-mp3
+          path: narration.mp3
