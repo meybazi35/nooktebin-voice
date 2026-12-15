@@ -20,15 +20,24 @@ permissions:
 jobs:
   build-audio:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
     steps:
       - name: Checkout experimental branch
         uses: actions/checkout@v4
       - name: Install system audio and Persian phoneme dependencies
+        timeout-minutes: 8
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak-ng
+          for attempt in 1 2 3; do
+            if timeout 240 sudo apt-get update && timeout 240 sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng; then
+              exit 0
+            fi
+            echo "APT attempt ${attempt} failed; retrying..."
+            sleep 10
+          done
+          echo "Could not install audio dependencies after 3 attempts."
+          exit 1
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
