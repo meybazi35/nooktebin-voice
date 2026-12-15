@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Persian narration TTS with reversible Edge TTS / ElevenLabs providers."""
+"""Persian narration TTS with reversible Edge TTS / ElevenLabs v4 providers."""
 from __future__ import annotations
 
 import asyncio
@@ -53,7 +53,7 @@ async def render_edge(text: str) -> None:
 
 
 def render_elevenlabs(text: str) -> None:
-    """Use the official ElevenLabs HTTP API; API key is read only from env."""
+    """Use Eleven v4 through the official Text-to-Dialogue endpoint."""
     api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
     voice_id = os.getenv("ELEVENLABS_VOICE_ID", "").strip()
     if not api_key:
@@ -67,32 +67,22 @@ def render_elevenlabs(text: str) -> None:
             "dispatch form."
         )
 
-    model_id = os.getenv("ELEVENLABS_MODEL_ID", "eleven_v4").strip()
-    if model_id != "eleven_v4":
-        raise ValueError("This Persian workflow currently supports eleven_v4 only.")
+    # The Text-to-Dialogue endpoint recommends <= 2,000 characters per request.
+    if len(text) > 2000:
+        raise ValueError(
+            f"Eleven v4 dialogue request is {len(text)} characters; "
+            "split the narration into shorter passages before retrying."
+        )
 
-    stability = float(os.getenv("ELEVENLABS_STABILITY", "0.55"))
-    similarity = float(os.getenv("ELEVENLABS_SIMILARITY", "0.80"))
-    if not 0 <= stability <= 1 or not 0 <= similarity <= 1:
-        raise ValueError("ElevenLabs stability and similarity must be between 0 and 1.")
-
-    url = (
-        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
-        "?output_format=mp3_44100_128"
-    )
     payload = {
-        "text": text,
-        "model_id": model_id,
+        "inputs": [{"text": text, "voice_id": voice_id}],
+        "model_id": "eleven_v4",
         "language_code": "fa",
-        "voice_settings": {
-            "stability": stability,
-            "similarity_boost": similarity,
-        },
         "apply_text_normalization": "on",
         "seed": int(os.getenv("ELEVENLABS_SEED", "42")),
     }
     request = urllib.request.Request(
-        url,
+        "https://api.elevenlabs.io/v1/text-to-dialogue?output_format=mp3_44100_128",
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={
             "xi-api-key": api_key,
@@ -116,11 +106,7 @@ def render_elevenlabs(text: str) -> None:
     if not audio.startswith(b"ID3") and not audio.startswith(b"\xff\xfb"):
         raise RuntimeError("ElevenLabs response was not recognized as an MP3 file.")
     OUTPUT.write_bytes(audio)
-    print(
-        f"Provider: ElevenLabs | Model: {model_id} | "
-        f"Stability: {stability} | Similarity: {similarity} | "
-        f"Seed: {payload['seed']}"
-    )
+    print("Provider: ElevenLabs | Model: eleven_v4 | Language: Persian (fa)")
 
 
 async def main() -> None:
