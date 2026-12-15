@@ -68,7 +68,7 @@ jobs:
       - name: Upload MP3 only
         uses: actions/upload-artifact@v4
         with:
-          name: ali-vits-speaker-comparison-mp3
-          path: speaker-comparison.mp3
+          name: ali-vits-two-voice-30s-mp3
+          path: speaker-gender-30s.mp3
           if-no-files-found: error
           retention-days: 7
