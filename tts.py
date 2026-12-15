@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Persian narration TTS with reversible Edge TTS / ElevenLabs v4 providers."""
+"""Persian narration TTS with reversible Edge TTS / ElevenLabs v4 providers.
+
+Free Edge baseline render: natural default rate; retain pronunciation marks.
+"""
 from __future__ import annotations
 
 import asyncio
