@@ -12,7 +12,7 @@ on:
       - pronunciation.py
       - pronunciation_dictionary.json
       - tests/**
-      - scripts/ali_vits_compare.py
+      - scripts/ali_vits_compare.py\n      - scripts/ali_vits_edge_prosody.py
       - .github/workflows/ali-vits-compare.yml
 
 permissions:
