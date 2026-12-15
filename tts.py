@@ -120,7 +120,7 @@ def main() -> None:
         sf.write(wav_path, waveform, sample_rate, subtype="PCM_16")
         subprocess.run(
             [ffmpeg, "-y", "-loglevel", "error", "-i", str(wav_path),
-             "-af", "highpass=f=80,lowshelf=f=135:g=2.5,equalizer=f=450:t=q:w=1:g=-2.5,equalizer=f=4000:t=q:w=1:g=2.0,highshelf=f=9000:g=2.5",
+             "-af", "equalizer=f=3500:t=q:w=1:g=5,equalizer=f=180:t=q:w=1:g=-2",
              "-codec:a", "libmp3lame", "-q:a", "2", str(out_path)],
             check=True,
         )
@@ -134,7 +134,7 @@ def main() -> None:
     print(f"Speaker: {speaker_name} (sid={speaker_id})")
     print(f"Frontend: {frontend_name}; sample rate: {sample_rate}")
     print(f"noise_scale={args.noise_scale}; length_scale={args.length_scale}; pause_ms={args.pause_ms}")
-    print("EQ: high-pass 80 Hz; bass shelf 135 Hz +2.5 dB; mid 450 Hz -2.5 dB; presence 4000 Hz +2 dB; treble shelf 9000 Hz +2.5 dB")
+    print("EQ test 76: bass frequency 3500 Hz +5 dB; treble frequency 180 Hz -2 dB")
     print(f"Duration: {waveform.size / sample_rate:.2f}s")
     print(f"MP3: {out_path} ({out_path.stat().st_size} bytes)")
 
