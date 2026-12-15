@@ -19,7 +19,7 @@ CLEANED = ROOT / "narration.cleaned.txt"
 OUTPUT = ROOT / "narration.mp3"
 PRONUNCIATION_FILE = ROOT / "pronunciation_dictionary.json"
 PROVIDER = os.getenv("TTS_PROVIDER", "edge").strip().lower()
-REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "true").lower() in {
+REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "false").lower() in {
     "1", "true", "yes", "on"
 }
 
