@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       voice:
-        description: "Persian voice (male: fa-IR-FaridNeural, female: fa-IR-DilaraNeural)"
+        description: "Persian male voice"
         required: true
         default: "fa-IR-FaridNeural"
       rate:
-        description: "Speech rate (examples: -5%, -3%, +0%, +5%)"
+        description: "Speech rate"
         required: true
         default: "-3%"
       remove_diacritics:
-        description: "Remove Arabic/Persian vowel marks before synthesis"
+        description: "Remove vowel marks"
         type: boolean
         required: true
         default: false
@@ -31,22 +31,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
       - name: Install TTS dependency
         run: python -m pip install --upgrade edge-tts
-
       - name: Normalize Persian text and synthesize voice
         env:
-          TTS_VOICE: \${{ inputs.voice || 'fa-IR-FaridNeural' }}
-          TTS_RATE: \${{ inputs.rate || '-3%' }}
-          TTS_REMOVE_DIACRITICS: \${{ inputs.remove_diacritics == true && 'true' || 'false' }}
+          TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
+          TTS_RATE: ${{ inputs.rate || '-3%' }}
+          TTS_REMOVE_DIACRITICS: ${{ inputs.remove_diacritics == true && 'true' || 'false' }}
         run: python tts.py
-
       - name: Upload narration files
         uses: actions/upload-artifact@v4
         with:
