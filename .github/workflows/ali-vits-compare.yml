@@ -35,6 +35,16 @@ jobs:
           git clone https://github.com/alifthi/persian-tts.git /tmp/persian-tts
           git -C /tmp/persian-tts checkout a71e1a6790cf61dd5d999814af4345cd3de0b954
           python -m pip install --no-deps /tmp/persian-tts
+          # Upstream setuptools config omits this runtime JSON from the wheel.
+          python - <<'PY'
+          import shutil
+          from pathlib import Path
+          import persian_tts.text
+          source = Path('/tmp/persian-tts/persian_tts/text/piper_phonemes.json')
+          target = Path(persian_tts.text.__file__).parent / 'piper_phonemes.json'
+          shutil.copy2(source, target)
+          print(f'Installed phoneme table: {target} ({target.stat().st_size:,} bytes)')
+          PY
       - name: Download model and matching ONNX config
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
