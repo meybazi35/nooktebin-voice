@@ -10,7 +10,7 @@ on:
       rate:
         description: "Speech rate"
         required: true
-        default: "-3%"
+        default: "+20%"
       remove_diacritics:
         description: "Remove vowel marks"
         type: boolean
@@ -40,7 +40,7 @@ jobs:
       - name: Normalize Persian text and synthesize voice
         env:
           TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
-          TTS_RATE: ${{ inputs.rate || '-3%' }}
+          TTS_RATE: ${{ inputs.rate || '+20%' }}
           TTS_REMOVE_DIACRITICS: ${{ inputs.remove_diacritics == true && 'true' || 'false' }}
         run: python tts.py
       - name: Upload narration files
