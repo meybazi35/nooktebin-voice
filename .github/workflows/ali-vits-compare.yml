@@ -1,4 +1,4 @@
-name: Ali VITS narration — two-character 20-second test
+name: Ali VITS narration — two-character 20-second test (fixed)
 
 on:
   workflow_dispatch:
