@@ -1,25 +1,29 @@
-name: Render Persian Narration MP3
+name: Ali Fathi M40 Persian VITS MP3
 
 on:
   workflow_dispatch:
     inputs:
-      voice:
-        description: "Persian male voice"
+      speaker:
+        description: "Ali Fathi speaker key (must resolve to M40)"
         required: true
-        default: "fa-IR-FaridNeural"
-      rate:
-        description: "Speech rate"
+        default: "psd_M40"
+      noise_scale:
+        description: "VITS noise scale"
         required: true
-        default: "+20%"
-      remove_diacritics:
-        description: "Remove vowel marks"
-        type: boolean
+        default: "0.0"
+      length_scale:
+        description: "Speech length scale (>1 is slower)"
         required: true
-        default: false
+        default: "1.05"
+      pause_ms:
+        description: "Pause after punctuation in milliseconds"
+        required: true
+        default: "180"
   push:
     paths:
       - "narration.txt"
       - "tts.py"
+      - "requirements-m40.txt"
       - ".github/workflows/tts.yml"
 
 permissions:
@@ -29,26 +33,32 @@ jobs:
   build-audio:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout experimental branch
         uses: actions/checkout@v4
+      - name: Install system audio and Persian phoneme dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install TTS dependency
-        run: python -m pip install --upgrade edge-tts
-      - name: Normalize Persian text and synthesize voice
+      - name: Install Ali Fathi VITS runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-m40.txt
+          python -m pip install --no-deps "git+https://github.com/alifthi/persian-tts.git"
+      - name: Synthesize with Ali Fathi M40 only
         env:
-          TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
-          TTS_RATE: ${{ inputs.rate || '+20%' }}
-          TTS_REMOVE_DIACRITICS: ${{ inputs.remove_diacritics == true && 'true' || 'false' }}
+          TTS_SPEAKER: ${{ inputs.speaker || 'psd_M40' }}
+          TTS_NOISE_SCALE: ${{ inputs.noise_scale || '0.0' }}
+          TTS_LENGTH_SCALE: ${{ inputs.length_scale || '1.05' }}
+          TTS_PAUSE_MS: ${{ inputs.pause_ms || '180' }}
         run: python tts.py
-      - name: Upload narration files
+      - name: Upload MP3 only
         uses: actions/upload-artifact@v4
         with:
-          name: nooktebin-narration-mp3
-          path: |
-            narration.mp3
-            narration.cleaned.txt
+          name: ali-fathi-m40-test-mp3
+          path: narration.mp3
           if-no-files-found: error
           retention-days: 7
