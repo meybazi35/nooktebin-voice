@@ -1,4 +1,4 @@
-name: Ali VITS narration — two-character 20-second test (fixed)
+name: Ali VITS voice quality — male speaker comparison
 
 on:
   workflow_dispatch:
@@ -70,17 +70,17 @@ jobs:
               )
               print(f"{filename}: {Path(path).stat().st_size:,} bytes")
           PY
-      - name: Synthesize 20-second dialogue with two selected characters
+      - name: Compare four male-labelled speaker candidates with identical text
         env:
-          ALI_VITS_NOISE_SCALE: "0.0"
-          ALI_VITS_LENGTH_SCALE: "1.12"
-          ALI_VITS_NOISE_W: "0.8"
-          ALI_VITS_GAP_SECONDS: "1.0"
+          ALI_VITS_NOISE_SCALE: "0.18"
+          ALI_VITS_LENGTH_SCALE: "0.98"
+          ALI_VITS_NOISE_W: "0.65"
+          ALI_VITS_GAP_SECONDS: "1.25"
         run: python scripts/ali_vits_compare.py
-      - name: Upload two-character 20-second MP3
+      - name: Upload four-candidate male voice comparison MP3
         uses: actions/upload-artifact@v4
         with:
-          name: ali-vits-two-character-20s-mp3
-          path: ali-vits-two-character-20s.mp3
+          name: ali-vits-male-voice-candidates-mp3
+          path: ali-vits-male-voice-candidates.mp3
           if-no-files-found: error
           retention-days: 7
