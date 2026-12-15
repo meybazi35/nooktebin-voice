@@ -81,7 +81,7 @@ jobs:
       - name: Upload four-candidate male voice comparison MP3
         uses: actions/upload-artifact@v4
         with:
-          name: ali-vits-male-voice-candidates-mp3
-          path: ali-vits-male-voice-candidates.mp3
+          name: ali-vits-quality-test-mp3
+          path: ali-vits-quality-test.mp3
           if-no-files-found: error
           retention-days: 7
