@@ -126,7 +126,7 @@ def main() -> None:
         sf.write(wav_path, waveform, sample_rate, subtype="PCM_16")
         subprocess.run(
             [ffmpeg, "-y", "-loglevel", "error", "-i", str(wav_path),
-             "-af", "lowshelf=f=3500:g=30.0,highshelf=f=180:g=0.0",
+             "-af", "lowshelf=f=3500:g=5.0,highshelf=f=180:g=-2.0",
              "-codec:a", "libmp3lame", "-q:a", "2", str(out_path)],
             check=True,
         )
