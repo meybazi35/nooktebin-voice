@@ -17,7 +17,7 @@ OUTPUT = ROOT / "narration.mp3"
 
 VOICE = os.getenv("TTS_VOICE", "fa-IR-FaridNeural")
 # A modest speed increase: faster, while keeping Persian consonants intelligible.
-RATE = os.getenv("TTS_RATE", "+12%")
+RATE = os.getenv("TTS_RATE", "+20%")
 REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "true").lower() in {
     "1", "true", "yes", "on"
 }
