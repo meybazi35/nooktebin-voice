@@ -11,10 +11,13 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from pronunciation import apply_pronunciation_dictionary, load_pronunciation_dictionary
+
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "narration.txt"
 CLEANED = ROOT / "narration.cleaned.txt"
 OUTPUT = ROOT / "narration.mp3"
+PRONUNCIATION_FILE = ROOT / "pronunciation_dictionary.json"
 PROVIDER = os.getenv("TTS_PROVIDER", "edge").strip().lower()
 REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "true").lower() in {
     "1", "true", "yes", "on"
@@ -67,7 +70,6 @@ def render_elevenlabs(text: str) -> None:
             "dispatch form."
         )
 
-    # The Text-to-Dialogue endpoint recommends <= 2,000 characters per request.
     if len(text) > 2000:
         raise ValueError(
             f"Eleven v4 dialogue request is {len(text)} characters; "
@@ -95,7 +97,6 @@ def render_elevenlabs(text: str) -> None:
         with urllib.request.urlopen(request, timeout=180) as response:
             audio = response.read()
     except urllib.error.HTTPError as exc:
-        # Never print request headers or the API key.
         detail = exc.read().decode("utf-8", errors="replace")[:1200]
         raise RuntimeError(
             f"ElevenLabs API returned HTTP {exc.code}: {detail}"
@@ -114,11 +115,19 @@ async def main() -> None:
         raise FileNotFoundError(f"Missing source file: {SOURCE}")
 
     original = SOURCE.read_text(encoding="utf-8-sig")
-    cleaned = normalize_persian(original)
-    if not cleaned:
+    normalized = normalize_persian(original)
+    if not normalized:
         raise ValueError("Narration is empty after text normalization.")
 
+    dictionary = load_pronunciation_dictionary(PRONUNCIATION_FILE)
+    cleaned = apply_pronunciation_dictionary(normalized, dictionary)
+    if not cleaned.strip():
+        raise ValueError("Narration is empty after pronunciation processing.")
+
+    # Keep pronunciation marks added by the dictionary in the final TTS text.
     CLEANED.write_text(cleaned + "\n", encoding="utf-8")
+    print(f"Pronunciation rules applied: {len(dictionary.get('phrases', [])) + len(dictionary.get('words', []))}")
+
     if PROVIDER == "edge":
         await render_edge(cleaned)
     elif PROVIDER == "elevenlabs":
