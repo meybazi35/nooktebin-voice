@@ -27,7 +27,7 @@ TEST_TEXT = (
     "این پول را اَز دَسترَسِ خَرج کَردَن خارج کن."
 )
 
-NOISE_SCALE = 0.0
+NOISE_SCALE = 0.667  # Standard VITS-style stochasticity; compare against prior 0.0 run
 LENGTH_SCALE = 1.12
 NOISE_W = 0.8
 GAP_SECONDS = 1.5
