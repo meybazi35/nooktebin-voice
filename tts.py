@@ -50,7 +50,7 @@ async def render_edge(text: str) -> None:
     import edge_tts
 
     voice = os.getenv("TTS_VOICE", "fa-IR-FaridNeural")
-    rate = os.getenv("TTS_RATE", "+20%")
+    rate = os.getenv("TTS_RATE", "+0%")
     await edge_tts.Communicate(text=text, voice=voice, rate=rate).save(str(OUTPUT))
     print(f"Provider: Edge TTS | Voice: {voice} | Rate: {rate}")
 
