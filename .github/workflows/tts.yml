@@ -20,7 +20,7 @@ on:
       rate:
         description: "Edge TTS speech rate"
         required: true
-        default: "+0%"
+        default: "+15%"
       elevenlabs_voice_id:
         description: "ElevenLabs voice ID (required only for ElevenLabs)"
         required: false
