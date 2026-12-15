@@ -154,3 +154,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# Two-character 20-second test configuration is maintained on this isolated branch.
