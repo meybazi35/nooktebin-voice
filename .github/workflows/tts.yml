@@ -1,3 +1,4 @@
+# Automated checks run before every narration render.
 name: Render Persian Narration MP3
 
 on:
