@@ -73,10 +73,9 @@ jobs:
           PY
       - name: Compare four male-labelled speaker candidates with identical text
         env:
-          ALI_VITS_NOISE_SCALE: "0.18"
-          ALI_VITS_LENGTH_SCALE: "0.98"
-          ALI_VITS_NOISE_W: "0.65"
-          ALI_VITS_GAP_SECONDS: "1.25"
+          ALI_VITS_NOISE_SCALES: "0.45,0.667,0.8"
+          ALI_VITS_LENGTH_SCALE: "1.0"
+          ALI_VITS_GAP_SECONDS: "0.35"
         run: python scripts/ali_vits_compare.py
       - name: Upload four-candidate male voice comparison MP3
         uses: actions/upload-artifact@v4
