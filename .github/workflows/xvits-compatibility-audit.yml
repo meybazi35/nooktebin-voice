@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ali-xvits-prosody-feasibility
+      - m40-audit-validation-retry
     paths:
       - scripts/xvits_compatibility_audit.py
       - scripts/audit_m40_dataset.py
