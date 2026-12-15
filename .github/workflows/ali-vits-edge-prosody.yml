@@ -1,0 +1,67 @@
+name: Ali VITS — Edge-inspired prosody experiment
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ali-vits-edge-prosody-lab
+    paths:
+      - scripts/ali_vits_edge_prosody.py
+      - .github/workflows/ali-vits-edge-prosody.yml
+      - pronunciation.py
+      - pronunciation_dictionary.json
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install audio dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng libespeak-ng1
+          python -m pip install --upgrade pip
+          python -m pip install numpy soundfile onnxruntime huggingface_hub
+          git clone https://github.com/alifthi/persian-tts.git /tmp/persian-tts
+          git -C /tmp/persian-tts checkout a71e1a6790cf61dd5d999814af4345cd3de0b954
+          python -m pip install --no-deps /tmp/persian-tts
+          python - <<'PY'
+          import shutil
+          from pathlib import Path
+          import persian_tts.text
+          source=Path('/tmp/persian-tts/persian_tts/text/piper_phonemes.json')
+          target=Path(persian_tts.text.__file__).parent/'piper_phonemes.json'
+          shutil.copy2(source,target)
+          PY
+      - name: Validate code
+        run: python -m py_compile pronunciation.py scripts/ali_vits_edge_prosody.py
+      - name: Download Ali Fathi model
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import hf_hub_download
+          target=Path(".cache/ali-vits")
+          target.mkdir(parents=True,exist_ok=True)
+          for filename in ("onnx/model.onnx","onnx/model.onnx.json"):
+              path=hf_hub_download(repo_id="alifthi/persian-TTS",filename=filename,local_dir=target,token=True if os.getenv("HF_TOKEN") else None)
+              print(filename,Path(path).stat().st_size)
+          PY
+      - name: Render comparison
+        run: python scripts/ali_vits_edge_prosody.py
+      - name: Upload MP3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ali-vits-edge-prosody-mp3
+          path: ali-vits-edge-prosody-test.mp3
+          if-no-files-found: error
+          retention-days: 7
