@@ -1,19 +1,29 @@
-name: Render Narration MP3
+name: Render Persian Narration MP3
 
 on:
   workflow_dispatch:
     inputs:
       voice:
-        description: 'گوینده فارسی (مرد: fa-IR-FaridNeural | زن: fa-IR-DilaraNeural)'
+        description: "Persian voice (male: fa-IR-FaridNeural, female: fa-IR-DilaraNeural)"
         required: true
-        default: 'fa-IR-FaridNeural'
+        default: "fa-IR-FaridNeural"
       rate:
-        description: 'سرعت خواندن (مثلاً -3% یا +0% یا +5%)'
+        description: "Speech rate (examples: -5%, -3%, +0%, +5%)"
         required: true
-        default: '-3%'
+        default: "-3%"
+      remove_diacritics:
+        description: "Remove Arabic/Persian vowel marks before synthesis"
+        type: boolean
+        required: true
+        default: false
   push:
     paths:
-      - 'narration.txt'
+      - "narration.txt"
+      - "tts.py"
+      - ".github/workflows/tts.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build-audio:
@@ -25,22 +35,25 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
+          cache: pip
 
-      - name: Install edge-tts
-        run: pip install -U edge-tts
+      - name: Install TTS dependency
+        run: python -m pip install --upgrade edge-tts
 
-      - name: Synthesize Persian voiceover
+      - name: Normalize Persian text and synthesize voice
         env:
-          TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
-          TTS_RATE: ${{ inputs.rate || '-3%' }}
-        run: |
-          rm -f narration.mp3
-          edge-tts --voice "$TTS_VOICE" --rate="$TTS_RATE" --file narration.txt --write-media narration.mp3
-          ls -lh narration.mp3
+          TTS_VOICE: \${{ inputs.voice || 'fa-IR-FaridNeural' }}
+          TTS_RATE: \${{ inputs.rate || '-3%' }}
+          TTS_REMOVE_DIACRITICS: \${{ inputs.remove_diacritics == true && 'true' || 'false' }}
+        run: python tts.py
 
-      - name: Upload audio artifact
+      - name: Upload narration files
         uses: actions/upload-artifact@v4
         with:
           name: nooktebin-narration-mp3
-          path: narration.mp3
+          path: |
+            narration.mp3
+            narration.cleaned.txt
+          if-no-files-found: error
+          retention-days: 7
