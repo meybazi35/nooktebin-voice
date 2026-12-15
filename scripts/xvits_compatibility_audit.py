@@ -28,7 +28,7 @@ def main() -> int:
     cfg = json.loads(Path(cfg_path).read_text(encoding="utf-8"))
     speakers = json.loads(Path(speakers_path).read_text(encoding="utf-8"))
 
-    with safe_open(weights_path, framework="pt", device="cpu") as f:
+    with safe_open(weights_path, framework="np", device="cpu") as f:
         keys = list(f.keys())
         sample = []
         for key in keys[:12]:
