@@ -20,7 +20,7 @@ on:
       rate:
         description: "Edge TTS speech rate"
         required: true
-        default: "+27%"
+        default: "+0%"
       elevenlabs_voice_id:
         description: "ElevenLabs voice ID (required only for ElevenLabs)"
         required: false
@@ -47,7 +47,7 @@ on:
         description: "Remove Arabic/Persian vowel marks during basic normalization"
         type: boolean
         required: true
-        default: true
+        default: false
   push:
     paths:
       - "narration.txt"
