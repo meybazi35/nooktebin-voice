@@ -24,12 +24,12 @@ CONFIG = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx.json"
 DICTIONARY = ROOT / "pronunciation_dictionary.json"
 OUTPUT = ROOT / "ali-vits-quality-test.mp3"
 
-TEST_TEXT = "برای هفت روز، همهٔ هزینه‌هات رو یادداشت کن؛ بعد دو خرج غیرضروری رو کنار بذار."
+TEST_TEXT = "با دقت تصمیم بگیر؛ قدم اول را محکم بردار و به آینده امیدوار باش."
 # Two male-labelled voices, with identical text and duration settings.
 CANDIDATES = [("psd_M04", 3), ("psd_M40", 6)]
 NOISE_SCALES = [float(x) for x in os.getenv("ALI_VITS_NOISE_SCALES", "0.45,0.667,0.8").split(",")]
 LENGTH_SCALE = float(os.getenv("ALI_VITS_LENGTH_SCALE", "1.0"))
-GAP_SECONDS = float(os.getenv("ALI_VITS_GAP_SECONDS", "1.1"))
+GAP_SECONDS = float(os.getenv("ALI_VITS_GAP_SECONDS", "0.35"))
 # The third ONNX scale is documented as unused by this model.
 UNUSED_SCALE = 0.8
 
