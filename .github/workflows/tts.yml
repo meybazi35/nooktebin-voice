@@ -19,7 +19,7 @@ on:
       rate:
         description: "Edge TTS speech rate"
         required: true
-        default: "+20%"
+        default: "+0%"
       elevenlabs_voice_id:
         description: "ElevenLabs voice ID (required only for ElevenLabs)"
         required: false
@@ -79,7 +79,7 @@ jobs:
         env:
           TTS_PROVIDER: ${{ inputs.provider || 'edge' }}
           TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
-          TTS_RATE: ${{ inputs.rate || '+20%' }}
+          TTS_RATE: ${{ inputs.rate || '+0%' }}
           TTS_REMOVE_DIACRITICS: ${{ inputs.remove_diacritics == true && 'true' || 'false' }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ inputs.elevenlabs_voice_id }}
