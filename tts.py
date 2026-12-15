@@ -18,7 +18,7 @@ import numpy as np
 import soundfile as sf
 from huggingface_hub import hf_hub_download
 
-MODEL_REPO = "alifthi/persian-TTS"
+MODEL_REPO = "alifthi/persian-TTS"  # Official Ali Fathi VITS model; never Edge/Farid.
 ROOT = Path(__file__).resolve().parent
 
 
