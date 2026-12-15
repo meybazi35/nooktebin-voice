@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter
-from urllib.parse import quote
 
 import requests
 
@@ -103,7 +102,20 @@ def main() -> None:
         "gender_labels": dict(Counter(str(r.get("gender", "unknown")) for r in all_matches)),
         "emotion_labels": dict(Counter(str(r.get("emotion", "unknown")) for r in all_matches)),
     }
+    duration_rows = sum(report["splits"][s]["rows_with_duration"] for s in report["splits"])
+    report["duration_note"] = (
+        "Per-clip duration metadata was exposed by the dataset viewer."
+        if duration_rows else
+        "Per-clip duration metadata was not exposed by the dataset viewer. Speaker row counts are reported, but audio duration remains unverified."
+    )
+    report["sample_structure"] = {
+        "row_keys": sorted(all_matches[0].keys()) if all_matches else [],
+        "audio_value_type": type(all_matches[0].get("audio")).__name__ if all_matches else None,
+        "audio_list_length": len(all_matches[0].get("audio")) if all_matches and isinstance(all_matches[0].get("audio"), list) else None,
+    }
     report["assessment"] = (
+        "Duration unavailable: do not infer that M40 has under two hours. Use row counts as a preliminary indicator and measure actual audio duration before deciding on training."
+        if duration_rows == 0 else
         "M40 has under 2 hours: insufficient for reproducing the published x-VITS "
         "training recipe as-is; proceed only with a small, reversible prosody "
         "conditioning experiment initialized from the Ali VITS checkpoint."
