@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unicodedata
 from pathlib import Path
@@ -17,6 +18,7 @@ import onnxruntime as ort
 import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 MODEL = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx"
 CONFIG = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx.json"
 SOURCE = ROOT / "narration.txt"
