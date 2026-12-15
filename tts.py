@@ -1,75 +1,145 @@
 #!/usr/bin/env python3
-"""Normalize Persian narration and render it with Microsoft Edge TTS."""
+"""Ali Fathi Persian VITS ONNX runner. This file intentionally does not use Edge TTS.
+
+Default speaker is psd_M40. The speaker ID is read from the model's own ONNX
+metadata; the script refuses to silently substitute another voice.
+"""
 from __future__ import annotations
 
-import asyncio
+import argparse
 import os
 import re
-import unicodedata
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
-import edge_tts
+import numpy as np
+import soundfile as sf
+from huggingface_hub import hf_hub_download
 
+MODEL_REPO = "alifthi/persian-TTS"
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT / "narration.txt"
-CLEANED = ROOT / "narration.cleaned.txt"
-OUTPUT = ROOT / "narration.mp3"
-
-VOICE = os.getenv("TTS_VOICE", "fa-IR-FaridNeural")
-# A modest speed increase: faster, while keeping Persian consonants intelligible.
-RATE = os.getenv("TTS_RATE", "+20%")
-REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "true").lower() in {
-    "1", "true", "yes", "on"
-}
-
-CHAR_MAP = str.maketrans({
-    "ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه", "ة": "ه", "ـ": "",
-})
-DIACRITICS = re.compile(r"[\u064B-\u065F\u0670\u06D6-\u06ED]")
-MULTIPLE_PUNCTUATION = re.compile(r"([،؛.!؟])(?:\s*[,،؛.!؟])+")
-SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([،؛.!؟])")
-MULTIPLE_SPACES = re.compile(r"[ \t]+")
 
 
-def normalize_persian(text: str) -> str:
-    text = unicodedata.normalize("NFC", text).translate(CHAR_MAP)
-    if REMOVE_DIACRITICS:
-        text = DIACRITICS.sub("", text)
+def resolve_speaker(mapping: dict[str, int], requested: str) -> tuple[str, int]:
+    if requested in mapping:
+        return requested, int(mapping[requested])
+    # Permit only an unambiguous case-insensitive exact match.
+    matches = [k for k in mapping if k.casefold() == requested.casefold()]
+    if len(matches) == 1:
+        key = matches[0]
+        return key, int(mapping[key])
+    # M40 may be stored with or without the dataset prefix. Accept it only
+    # when exactly one mapping entry identifies that speaker.
+    if requested.casefold() in {"m40", "psd_m40"}:
+        matches = [k for k in mapping if k.casefold().split("_")[-1] == "m40"]
+        if len(matches) == 1:
+            key = matches[0]
+            return key, int(mapping[key])
+    raise ValueError(
+        f"Speaker {requested!r} is not uniquely present in model metadata. "
+        f"Available speakers: {', '.join(mapping.keys())}"
+    )
 
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"[ \t]*\n[ \t]*", "\n", text)
-    text = MULTIPLE_PUNCTUATION.sub(r"\1", text)
-    text = SPACE_BEFORE_PUNCTUATION.sub(r"\1", text)
-    text = MULTIPLE_SPACES.sub(" ", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    return text.strip()
+
+def split_text(text: str) -> list[str]:
+    # Preserve punctuation on each segment so the Persian frontend can use it.
+    parts = re.findall(r"[^،؛؟.!\n]+[،؛؟.!]?|[^\s]", text)
+    return [p.strip() for p in parts if p.strip()]
 
 
-async def main() -> None:
-    if not SOURCE.is_file():
-        raise FileNotFoundError(f"Missing source file: {SOURCE}")
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Synthesize Persian speech with Ali Fathi VITS (M40).")
+    ap.add_argument("--text-file", default=str(ROOT / "narration.txt"))
+    ap.add_argument("--out", default=str(ROOT / "narration.mp3"))
+    ap.add_argument("--speaker", default=os.getenv("TTS_SPEAKER", "psd_M40"))
+    ap.add_argument("--noise-scale", type=float, default=float(os.getenv("TTS_NOISE_SCALE", "0.0")))
+    ap.add_argument("--length-scale", type=float, default=float(os.getenv("TTS_LENGTH_SCALE", "1.05")))
+    ap.add_argument("--pause-ms", type=int, default=int(os.getenv("TTS_PAUSE_MS", "180")))
+    ap.add_argument("--model", default=os.getenv("ALI_TTS_MODEL", MODEL_REPO))
+    args = ap.parse_args()
 
-    original = SOURCE.read_text(encoding="utf-8-sig")
-    cleaned = normalize_persian(original)
-    if not cleaned:
-        raise ValueError("Narration is empty after text normalization.")
+    text = Path(args.text_file).read_text(encoding="utf-8-sig").strip()
+    if not text:
+        raise ValueError("Narration text is empty.")
 
-    CLEANED.write_text(cleaned + "\n", encoding="utf-8")
-    await edge_tts.Communicate(
-        text=cleaned,
-        voice=VOICE,
-        rate=RATE,
-    ).save(str(OUTPUT))
+    model_path = hf_hub_download(repo_id=args.model, filename="onnx/model.onnx")
+    config_path = hf_hub_download(repo_id=args.model, filename="onnx/model.onnx.json")
 
-    if not OUTPUT.is_file() or OUTPUT.stat().st_size < 1000:
-        raise RuntimeError("TTS did not produce a valid MP3 file.")
+    import json
+    with open(config_path, encoding="utf-8") as f:
+        cfg = json.load(f)
 
-    print(f"Voice: {VOICE}")
-    print(f"Rate: {RATE}")
-    print(f"Diacritics removed: {REMOVE_DIACRITICS}")
-    print(f"Cleaned characters: {len(cleaned)}")
-    print(f"MP3 size: {OUTPUT.stat().st_size} bytes")
+    speaker_map = cfg.get("speaker_id_map") or {}
+    if not speaker_map:
+        raise RuntimeError("The ONNX sidecar has no speaker_id_map; refusing to guess the M40 ID.")
+    speaker_name, speaker_id = resolve_speaker(speaker_map, args.speaker)
+
+    from persian_tts.text import get_frontend
+    frontend_name = cfg.get("text_frontend", "chars")
+    _, encode = get_frontend(frontend_name)
+
+    import onnxruntime as ort
+    session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+    sample_rate = int(cfg.get("audio", {}).get("sample_rate", 22050))
+    scales = np.asarray([args.noise_scale, args.length_scale, 0.8], dtype=np.float32)
+    sid = np.asarray([speaker_id], dtype=np.int64)
+
+    segments = split_text(text)
+    rendered = []
+    pause = np.zeros(int(sample_rate * max(0, args.pause_ms) / 1000), dtype=np.float32)
+
+    for index, segment in enumerate(segments):
+        ids = np.asarray([encode(segment)], dtype=np.int64)
+        if ids.size == 0 or ids.shape[1] == 0:
+            continue
+        result = session.run(
+            None,
+            {
+                "input": ids,
+                "input_lengths": np.asarray([ids.shape[1]], dtype=np.int64),
+                "scales": scales,
+                "sid": sid,
+            },
+        )[0]
+        audio = np.asarray(result, dtype=np.float32).reshape(-1)
+        if audio.size:
+            rendered.append(audio)
+            if index < len(segments) - 1 and re.search(r"[،؛؟.!]$", segment):
+                rendered.append(pause)
+
+    if not rendered:
+        raise RuntimeError("The model returned no audio.")
+    waveform = np.concatenate(rendered)
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg is required to create the requested MP3 output.")
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        wav_path = Path(tmp.name)
+    try:
+        sf.write(wav_path, waveform, sample_rate, subtype="PCM_16")
+        subprocess.run(
+            [ffmpeg, "-y", "-loglevel", "error", "-i", str(wav_path),
+             "-codec:a", "libmp3lame", "-q:a", "2", str(out_path)],
+            check=True,
+        )
+    finally:
+        wav_path.unlink(missing_ok=True)
+
+    if not out_path.is_file() or out_path.stat().st_size < 1000:
+        raise RuntimeError("MP3 output was not created correctly.")
+
+    print(f"Engine: Ali Fathi Persian VITS ONNX ({args.model})")
+    print(f"Speaker: {speaker_name} (sid={speaker_id})")
+    print(f"Frontend: {frontend_name}; sample rate: {sample_rate}")
+    print(f"noise_scale={args.noise_scale}; length_scale={args.length_scale}; pause_ms={args.pause_ms}")
+    print(f"Duration: {waveform.size / sample_rate:.2f}s")
+    print(f"MP3: {out_path} ({out_path.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
