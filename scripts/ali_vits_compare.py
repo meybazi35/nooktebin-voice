@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Controlled Ali Fathi VITS male-speaker/noise-scale comparison."""
+# Quality lab: compare model-default stochasticity before any audio post-processing.
 from __future__ import annotations
 
 import hashlib
