@@ -12,5 +12,11 @@
       "enabled": true
     }
   ],
-  "words": []
+  "words": [
+    {
+      "from": "کلیک",
+      "to": "کِلیک",
+      "enabled": true
+    }
+  ]
 }
