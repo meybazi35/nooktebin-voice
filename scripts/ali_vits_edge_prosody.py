@@ -14,6 +14,9 @@ import onnxruntime as ort
 import soundfile as sf
 
 ROOT=Path(__file__).resolve().parents[1]
+# Running a script from /scripts puts that directory first on sys.path;
+# add the repository root so shared pronunciation.py is importable.
+sys.path.insert(0,str(ROOT))
 MODEL=ROOT/".cache/ali-vits/onnx/model.onnx"
 CONFIG=ROOT/".cache/ali-vits/onnx/model.onnx.json"
 DICT=ROOT/"pronunciation_dictionary.json"
