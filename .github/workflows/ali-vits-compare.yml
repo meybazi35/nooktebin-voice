@@ -1,12 +1,16 @@
-name: Ali VITS speaker comparison
+name: Ali VITS narration — seven-speaker test
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - ali-vits-experiment
+      - ali-vits-narration-integration
     paths:
       - narration.txt
+      - tts.py
+      - pronunciation.py
+      - pronunciation_dictionary.json
+      - tests/**
       - scripts/ali_vits_compare.py
       - .github/workflows/ali-vits-compare.yml
 
@@ -16,9 +20,9 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Check out experiment branch
+      - name: Check out isolated experiment branch
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,7 +39,6 @@ jobs:
           git clone https://github.com/alifthi/persian-tts.git /tmp/persian-tts
           git -C /tmp/persian-tts checkout a71e1a6790cf61dd5d999814af4345cd3de0b954
           python -m pip install --no-deps /tmp/persian-tts
-          # Upstream setuptools config omits this runtime JSON from the wheel.
           python - <<'PY'
           import shutil
           from pathlib import Path
@@ -45,6 +48,10 @@ jobs:
           shutil.copy2(source, target)
           print(f'Installed phoneme table: {target} ({target.stat().st_size:,} bytes)')
           PY
+      - name: Validate Python syntax and pronunciation rules
+        run: |
+          python -m py_compile tts.py pronunciation.py scripts/ali_vits_compare.py
+          python -m unittest discover -s tests -v
       - name: Download model and matching ONNX config
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -63,12 +70,17 @@ jobs:
               )
               print(f"{filename}: {Path(path).stat().st_size:,} bytes")
           PY
-      - name: Synthesize speaker comparison
+      - name: Synthesize narration with all seven speakers
+        env:
+          ALI_VITS_NOISE_SCALE: "0.0"
+          ALI_VITS_LENGTH_SCALE: "1.12"
+          ALI_VITS_NOISE_W: "0.8"
+          ALI_VITS_GAP_SECONDS: "2.5"
         run: python scripts/ali_vits_compare.py
-      - name: Upload MP3 only
+      - name: Upload seven-speaker MP3
         uses: actions/upload-artifact@v4
         with:
-          name: ali-vits-two-voice-30s-mp3
-          path: speaker-gender-30s.mp3
+          name: ali-vits-seven-speaker-narration-mp3
+          path: ali-vits-seven-speaker-narration.mp3
           if-no-files-found: error
           retention-days: 7
