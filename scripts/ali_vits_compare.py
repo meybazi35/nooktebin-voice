@@ -14,8 +14,8 @@ import onnxruntime as ort
 import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = ROOT / ".cache" / "ali-vits" / "model.onnx"
-CONFIG = ROOT / ".cache" / "ali-vits" / "model.onnx.json"
+MODEL = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx"
+CONFIG = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx.json"
 OUTPUT = ROOT / "speaker-comparison.mp3"
 
 TEST_TEXT = (
