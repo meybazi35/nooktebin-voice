@@ -64,10 +64,13 @@ def render_elevenlabs(text: str) -> None:
     if not voice_id:
         raise RuntimeError(
             "ELEVENLABS_VOICE_ID is missing. Enter a voice ID in the workflow "
-            "dispatch form or add it as a repository variable."
+            "dispatch form."
         )
 
     model_id = os.getenv("ELEVENLABS_MODEL_ID", "eleven_v4").strip()
+    if model_id != "eleven_v4":
+        raise ValueError("This Persian workflow currently supports eleven_v4 only.")
+
     stability = float(os.getenv("ELEVENLABS_STABILITY", "0.55"))
     similarity = float(os.getenv("ELEVENLABS_SIMILARITY", "0.80"))
     if not 0 <= stability <= 1 or not 0 <= similarity <= 1:
@@ -80,6 +83,7 @@ def render_elevenlabs(text: str) -> None:
     payload = {
         "text": text,
         "model_id": model_id,
+        "language_code": "fa",
         "voice_settings": {
             "stability": stability,
             "similarity_boost": similarity,
