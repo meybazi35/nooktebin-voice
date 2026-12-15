@@ -1,4 +1,5 @@
 name: Ali VITS — Edge-inspired prosody experiment
+# Re-run after fixing repository-root import path
 
 on:
   workflow_dispatch:
