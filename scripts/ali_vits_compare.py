@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the real Persian narration with all seven Ali Fathi VITS speakers."""
+"""Create a roughly 20-second two-speaker Ali Fathi VITS voice test."""
 from __future__ import annotations
 
 import hashlib
@@ -21,14 +21,14 @@ MODEL = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx"
 CONFIG = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx.json"
 SOURCE = ROOT / "narration.txt"
 DICTIONARY = ROOT / "pronunciation_dictionary.json"
-OUTPUT = ROOT / "ali-vits-seven-speaker-narration.mp3"
+OUTPUT = ROOT / "ali-vits-two-character-20s.mp3"
 
 # Edge TTS's neutral rate is +0%. VITS has no equivalent rate control;
 # LENGTH_SCALE > 1 makes its speech slower. Keep this explicit and overridable.
 NOISE_SCALE = float(os.getenv("ALI_VITS_NOISE_SCALE", "0.0"))
 LENGTH_SCALE = float(os.getenv("ALI_VITS_LENGTH_SCALE", "1.12"))
 NOISE_W = float(os.getenv("ALI_VITS_NOISE_W", "0.8"))
-GAP_SECONDS = float(os.getenv("ALI_VITS_GAP_SECONDS", "2.5"))
+GAP_SECONDS = float(os.getenv("ALI_VITS_GAP_SECONDS", "1.0"))
 
 CHAR_MAP = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه", "ة": "ه", "ـ": ""})
 DIACRITICS = re.compile(r"[\u064B-\u065F\u0670\u06D6-\u06ED]")
@@ -52,19 +52,14 @@ def normalize_persian(text: str) -> str:
 def prepare_text() -> str:
     from pronunciation import apply_pronunciation_dictionary, load_pronunciation_dictionary
 
-    if not SOURCE.is_file():
-        raise FileNotFoundError(f"Missing narration source: {SOURCE}")
-    raw = SOURCE.read_text(encoding="utf-8-sig")
-    normalized = normalize_persian(raw)
-    if not normalized:
-        raise ValueError("Narration is empty after normalization.")
+    normalized = normalize_persian(TEST_TEXT)
     dictionary = load_pronunciation_dictionary(DICTIONARY)
     cleaned = apply_pronunciation_dictionary(normalized, dictionary)
     if not cleaned.strip():
-        raise ValueError("Narration is empty after pronunciation processing.")
-    (ROOT / "narration.ali-vits.cleaned.txt").write_text(cleaned + "\\n", encoding="utf-8")
-    print(f"Pronunciation rules applied: {len(dictionary.get('phrases', [])) + len(dictionary.get('words', []))}")
-    print(f"Cleaned narration characters: {len(cleaned)}")
+        raise ValueError('Test narration is empty after pronunciation processing.')
+    (ROOT / 'ali-vits-test.cleaned.txt').write_text(cleaned + '\n', encoding='utf-8')
+    print(f'Pronunciation rules applied: {len(dictionary.get("phrases", [])) + len(dictionary.get("words", []))}')
+    print(f'Test text characters: {len(cleaned)}')
     return cleaned
 
 
@@ -76,8 +71,8 @@ def main() -> None:
 
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     speaker_map = cfg.get("speaker_id_map")
-    if not isinstance(speaker_map, dict) or len(speaker_map) != 7:
-        raise RuntimeError(f"Expected seven configured speakers; found {len(speaker_map or {})}.")
+    if not isinstance(speaker_map, dict) or not speaker_map:
+        raise RuntimeError("The model config has no speaker_id_map.")
 
     frontend_name = cfg.get("text_frontend", "phonemes")
     from persian_tts.text import get_frontend
@@ -90,7 +85,10 @@ def main() -> None:
 
     ids = np.asarray([token_ids], dtype=np.int64)
     sample_rate = int(cfg["audio"]["sample_rate"])
-    speakers = sorted(((str(name), int(sid)) for name, sid in speaker_map.items()), key=lambda x: x[1])
+    speakers = [("gptinformal — female-sounding candidate", 1), ("psd_M04 — male-labelled candidate", 3)]
+    configured_ids = {int(value) for value in speaker_map.values()}
+    if any(sid not in configured_ids for _, sid in speakers):
+        raise RuntimeError("Selected speaker IDs are not present in the model config.")
     scales = np.asarray([NOISE_SCALE, LENGTH_SCALE, NOISE_W], dtype=np.float32)
     silence = np.zeros(int(sample_rate * GAP_SECONDS), dtype=np.float32)
     clips: list[np.ndarray] = []
@@ -98,7 +96,7 @@ def main() -> None:
     print(f"Model SHA256: {hashlib.sha256(MODEL.read_bytes()).hexdigest()}")
     print(f"Sample rate: {sample_rate} Hz | frontend: {frontend_name}")
     print(f"VITS settings: noise_scale={NOISE_SCALE}, length_scale={LENGTH_SCALE}, noise_w={NOISE_W}")
-    print("All seven speakers receive the same normalized and dictionary-corrected narration.")
+    print("Both selected voices receive the same normalized and dictionary-corrected test passage.")
 
     session = ort.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
     for name, speaker_id in speakers:
@@ -134,7 +132,7 @@ def main() -> None:
         speaker_order = ", ".join(f"{sid}:{name}" for name, sid in speakers)
         attribution = (
             "Persian VITS TTS by Ali Fathi (CC BY 4.0); "
-            "same narration text and pronunciation dictionary applied to all seven speakers. "
+            "same short test text and pronunciation dictionary applied to two selected speakers. "
             f"Speaker order: {speaker_order}; length_scale={LENGTH_SCALE}"
         )
         subprocess.run([
@@ -148,6 +146,8 @@ def main() -> None:
     if not OUTPUT.is_file() or OUTPUT.stat().st_size < 1000:
         raise RuntimeError("Seven-speaker narration MP3 was not created.")
     print(f"Final MP3 duration: {duration:.2f}s")
+    if not 17.0 <= duration <= 23.0:
+        raise RuntimeError(f"Expected approximately 20 seconds, got {duration:.2f}s.")
     print(f"Final MP3 size: {OUTPUT.stat().st_size} bytes")
     print(f"Speaker sequence: {speaker_order}")
 
