@@ -1,4 +1,4 @@
-name: Ali VITS narration — seven-speaker test
+name: Ali VITS narration — two-character 20-second test
 
 on:
   workflow_dispatch:
@@ -70,17 +70,17 @@ jobs:
               )
               print(f"{filename}: {Path(path).stat().st_size:,} bytes")
           PY
-      - name: Synthesize narration with all seven speakers
+      - name: Synthesize 20-second dialogue with two selected characters
         env:
           ALI_VITS_NOISE_SCALE: "0.0"
           ALI_VITS_LENGTH_SCALE: "1.12"
           ALI_VITS_NOISE_W: "0.8"
-          ALI_VITS_GAP_SECONDS: "2.5"
+          ALI_VITS_GAP_SECONDS: "1.0"
         run: python scripts/ali_vits_compare.py
-      - name: Upload seven-speaker MP3
+      - name: Upload two-character 20-second MP3
         uses: actions/upload-artifact@v4
         with:
-          name: ali-vits-seven-speaker-narration-mp3
-          path: ali-vits-seven-speaker-narration.mp3
+          name: ali-vits-two-character-20s-mp3
+          path: ali-vits-two-character-20s.mp3
           if-no-files-found: error
           retention-days: 7
