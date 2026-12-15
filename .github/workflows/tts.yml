@@ -7,18 +7,6 @@ on:
         description: "Ali Fathi speaker key (must resolve to M40)"
         required: true
         default: "psd_M40"
-      noise_scale:
-        description: "VITS noise scale"
-        required: true
-        default: "0.0"
-      length_scale:
-        description: "Speech length scale (>1 is slower)"
-        required: true
-        default: "1.05"
-      pause_ms:
-        description: "Pause after punctuation in milliseconds"
-        required: true
-        default: "180"
   push:
     paths:
       - "narration.txt"
@@ -32,6 +20,10 @@ permissions:
 jobs:
   build-audio:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        noise_scale: ["0.0", "0.10", "0.20"]
     steps:
       - name: Checkout experimental branch
         uses: actions/checkout@v4
@@ -51,14 +43,14 @@ jobs:
       - name: Synthesize with Ali Fathi M40 only
         env:
           TTS_SPEAKER: ${{ inputs.speaker || 'psd_M40' }}
-          TTS_NOISE_SCALE: ${{ inputs.noise_scale || '0.0' }}
-          TTS_LENGTH_SCALE: ${{ inputs.length_scale || '1.05' }}
-          TTS_PAUSE_MS: ${{ inputs.pause_ms || '180' }}
-        run: PYTHONPATH=/tmp/alifthi-persian-tts python tts.py
+          TTS_NOISE_SCALE: ${{ matrix.noise_scale }}
+          TTS_LENGTH_SCALE: "1.05"
+          TTS_PAUSE_MS: "180"
+        run: PYTHONPATH=/tmp/alifthi-persian-tts python tts.py --out "m40-noise-${{ matrix.noise_scale }}.mp3"
       - name: Upload MP3 only
         uses: actions/upload-artifact@v4
         with:
-          name: ali-fathi-m40-test-mp3
-          path: narration.mp3
+          name: ali-fathi-m40-noise-${{ matrix.noise_scale }}
+          path: m40-noise-${{ matrix.noise_scale }}.mp3
           if-no-files-found: error
           retention-days: 7
