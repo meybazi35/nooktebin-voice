@@ -25,13 +25,10 @@ ROOT = Path(__file__).resolve().parent
 def resolve_speaker(mapping: dict[str, int], requested: str) -> tuple[str, int]:
     if requested in mapping:
         return requested, int(mapping[requested])
-    # Permit only an unambiguous case-insensitive exact match.
     matches = [k for k in mapping if k.casefold() == requested.casefold()]
     if len(matches) == 1:
         key = matches[0]
         return key, int(mapping[key])
-    # M40 may be stored with or without the dataset prefix. Accept it only
-    # when exactly one mapping entry identifies that speaker.
     if requested.casefold() in {"m40", "psd_m40"}:
         matches = [k for k in mapping if k.casefold().split("_")[-1] == "m40"]
         if len(matches) == 1:
@@ -44,9 +41,6 @@ def resolve_speaker(mapping: dict[str, int], requested: str) -> tuple[str, int]:
 
 
 def split_text(text: str) -> list[str]:
-    # Synthesize each complete paragraph as one utterance. Splitting at every
-    # punctuation mark resets the VITS prosody repeatedly and can create a
-    # bright/ringing pitch onset at the start of each fragment.
     paragraphs = re.split(r"\n\s*\n+", text.strip())
     return [p.strip().replace("\n", " ") for p in paragraphs if p.strip()]
 
@@ -126,7 +120,7 @@ def main() -> None:
         sf.write(wav_path, waveform, sample_rate, subtype="PCM_16")
         subprocess.run(
             [ffmpeg, "-y", "-loglevel", "error", "-i", str(wav_path),
-             "-af", "lowshelf=f=1000:g=20.0,highshelf=f=10:g=-5.0",
+             "-af", "lowshelf=f=1000:g=50.0,highshelf=f=10:g=-10.0",
              "-codec:a", "libmp3lame", "-q:a", "2", str(out_path)],
             check=True,
         )
@@ -140,6 +134,7 @@ def main() -> None:
     print(f"Speaker: {speaker_name} (sid={speaker_id})")
     print(f"Frontend: {frontend_name}; sample rate: {sample_rate}")
     print(f"noise_scale={args.noise_scale}; length_scale={args.length_scale}; pause_ms={args.pause_ms}")
+    print("EQ: lowshelf 1000 Hz +50 dB; highshelf 10 Hz -10 dB")
     print(f"Duration: {waveform.size / sample_rate:.2f}s")
     print(f"MP3: {out_path} ({out_path.stat().st_size} bytes)")
 
