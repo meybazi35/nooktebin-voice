@@ -50,15 +50,16 @@ def _replace_rule(text: str, source: str, target: str) -> str:
 
 
 def apply_pronunciation_dictionary(text: str, dictionary: dict) -> str:
-    """Apply longer multi-word phrases first, then single-word rules."""
+    """Apply enabled longer multi-word phrases first, then single-word rules."""
     result = text
     phrases = sorted(
-        dictionary.get("phrases", []),
+        (rule for rule in dictionary.get("phrases", []) if rule.get("enabled", True)),
         key=lambda rule: len(rule["from"]),
         reverse=True,
     )
+    words = (rule for rule in dictionary.get("words", []) if rule.get("enabled", True))
     for rule in phrases:
         result = _replace_rule(result, rule["from"], rule["to"])
-    for rule in dictionary.get("words", []):
+    for rule in words:
         result = _replace_rule(result, rule["from"], rule["to"])
     return result
