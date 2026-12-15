@@ -1,138 +1,123 @@
 #!/usr/bin/env python3
-"""Create one MP3 comparing every speaker in Ali Fathi's Persian VITS model."""
+"""Synthesize the same Persian test passage with every speaker in Ali Fathi VITS."""
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
 import subprocess
 import tempfile
-import wave
 from pathlib import Path
 
-from piper_tts import PiperVoice, SynthesisConfig
+import numpy as np
+import onnxruntime as ort
+import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx"
+MODEL = ROOT / ".cache" / "ali-vits" / "model.onnx"
+CONFIG = ROOT / ".cache" / "ali-vits" / "model.onnx.json"
 OUTPUT = ROOT / "speaker-comparison.mp3"
 
 TEST_TEXT = (
-    "رشدِ مرکب با قضاوتِ درست و انتخاب‌های کوچک شکل می‌گیرد. "
-    "به‌محض اینکه موجودی صندوق به حد نصاب برسد، می‌توانی یک داراییِ کوچک و مولد بخری. "
-    "این چرخه را با دقت ادامه بده. "
-    "برای ادامه، روی گزینهٔ کلیک کن. "
-    "مبلغ یک میلیون و دویست هزار تومان و بیست و هشت میلیون و نهصد هزار تومان است."
+    "رشدِ مُرَکَّب با قَضاوَتِ درست و انتخاب‌های کوچک شکل می‌گیرد. "
+    "بِمَحض اینکه موجودی صندوق به حد نصاب برسد، می‌توانی یک داراییِ کوچک و مُوَلِّد بخری. "
+    "این چَرخِه را با دقت ادامه بده. "
+    "برای ادامه، روی گزینهٔ کِلیک کن. "
+    "مبلغ یک میلیون دویست هزار تومان و بیست و هشت میلیون نهصد هزار تومان است. "
+    "این پول را اَز دَسترَسِ خَرج کَردَن خارج کن."
 )
 
-FA_ORDINALS = ("اول", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم")
-
-
-def get_speakers(voice: PiperVoice) -> list[tuple[int, str]]:
-    """Read the actual speaker map; never assume IDs or genders."""
-    speaker_map = dict(getattr(voice.config, "speaker_id_map", {}) or {})
-    if speaker_map:
-        return sorted(
-            ((int(speaker_id), str(name)) for name, speaker_id in speaker_map.items()),
-            key=lambda item: item[0],
-        )
-
-    count = int(getattr(voice.config, "num_speakers", 1) or 1)
-    return [(speaker_id, f"speaker_{speaker_id}") for speaker_id in range(count)]
-
-
-def synthesize_one(
-    voice: PiperVoice, speaker_id: int, ordinal: str, wav_path: Path
-) -> None:
-    config = SynthesisConfig(
-        speaker_id=speaker_id,
-        length_scale=1.08,
-        noise_scale=0.667,
-        noise_w_scale=0.8,
-        sentence_silence=0.35,
-    )
-    text = f"نمونهٔ شمارهٔ {ordinal}. {TEST_TEXT}"
-    with wave.open(str(wav_path), "wb") as wav_file:
-        voice.synthesize_wav(text, wav_file, syn_config=config)
-
-
-def combine_wavs(paths: list[Path], destination: Path) -> int:
-    frames: list[bytes] = []
-    reference = None
-
-    for path in paths:
-        with wave.open(str(path), "rb") as source:
-            params = source.getparams()
-            if reference is None:
-                reference = params
-            elif (
-                params.nchannels != reference.nchannels
-                or params.sampwidth != reference.sampwidth
-                or params.framerate != reference.framerate
-            ):
-                raise RuntimeError("Speaker WAV formats do not match.")
-            frames.append(source.readframes(source.getnframes()))
-
-    if reference is None:
-        raise RuntimeError("No speaker audio was generated.")
-
-    # Add a short pause between speaker samples.
-    silence_frames = int(reference.framerate * 1.4)
-    silence = b"\x00" * silence_frames * reference.nchannels * reference.sampwidth
-
-    with wave.open(str(destination), "wb") as output:
-        output.setnchannels(reference.nchannels)
-        output.setsampwidth(reference.sampwidth)
-        output.setframerate(reference.framerate)
-        for index, audio_frames in enumerate(frames):
-            output.writeframes(audio_frames)
-            if index < len(frames) - 1:
-                output.writeframes(silence)
-
-    return reference.framerate
+NOISE_SCALE = 0.0
+LENGTH_SCALE = 1.12
+NOISE_W = 0.8
+GAP_SECONDS = 1.5
 
 
 def main() -> None:
-    if not MODEL.is_file() or MODEL.stat().st_size < 10_000_000:
-        raise FileNotFoundError(f"Ali VITS ONNX model is missing or incomplete: {MODEL}")
-    if not MODEL.with_name(MODEL.name + ".json").is_file():
-        raise FileNotFoundError("The matching Piper ONNX JSON configuration is missing.")
+    if not MODEL.is_file() or not CONFIG.is_file():
+        raise FileNotFoundError("The ONNX model or its matching JSON config is missing.")
     if shutil.which("ffmpeg") is None:
-        raise RuntimeError("ffmpeg is required to create the requested MP3.")
+        raise RuntimeError("ffmpeg is required to encode the comparison MP3.")
 
-    print(f"Ali VITS ONNX size: {MODEL.stat().st_size:,} bytes")
-    voice = PiperVoice.load(str(MODEL))
-    speakers = get_speakers(voice)
-    if not speakers:
-        raise RuntimeError("No speakers were found in the model configuration.")
-    if len(speakers) > len(FA_ORDINALS):
-        raise RuntimeError(f"Unexpected speaker count: {len(speakers)}")
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    speaker_map = cfg.get("speaker_id_map")
+    if not isinstance(speaker_map, dict) or not speaker_map:
+        raise RuntimeError("The model config has no speaker_id_map.")
 
-    print(f"Sample rate: {voice.config.sample_rate} Hz")
-    print(f"Detected {len(speakers)} speaker(s): {speakers}")
+    frontend_name = cfg.get("text_frontend", "phonemes")
+    from persian_tts.text import get_frontend
+
+    _, encode = get_frontend(frontend_name)
+    token_ids = encode(TEST_TEXT)
+    if not token_ids:
+        raise RuntimeError("The Persian frontend returned no phoneme IDs.")
+
+    ids = np.asarray([token_ids], dtype=np.int64)
+    sample_rate = int(cfg["audio"]["sample_rate"])
+    speakers = sorted(
+        ((str(name), int(sid)) for name, sid in speaker_map.items()),
+        key=lambda item: item[1],
+    )
+
+    model_sha = hashlib.sha256(MODEL.read_bytes()).hexdigest()
+    model_bytes = MODEL.stat().st_size
+    print(f"ONNX bytes: {model_bytes}")
+    print(f"ONNX MiB: {model_bytes / (1024 * 1024):.3f}")
+    print(f"ONNX SHA256: {model_sha}")
+    print(f"Sample rate: {sample_rate} Hz")
+    print(f"Frontend: {frontend_name}")
+    print(f"Speakers: {len(speakers)}")
+    print(f"Test characters: {len(TEST_TEXT)}")
+    print(f"length_scale: {LENGTH_SCALE}")
+
+    session = ort.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
+    scales = np.asarray([NOISE_SCALE, LENGTH_SCALE, NOISE_W], dtype=np.float32)
+    silence = np.zeros(int(sample_rate * GAP_SECONDS), dtype=np.float32)
+    clips: list[np.ndarray] = []
+
+    for name, speaker_id in speakers:
+        sid = np.asarray([speaker_id], dtype=np.int64)
+        outputs = session.run(
+            None,
+            {
+                "input": ids,
+                "input_lengths": np.asarray([ids.shape[1]], dtype=np.int64),
+                "scales": scales,
+                "sid": sid,
+            },
+        )
+        audio = np.asarray(outputs[0])
+        if audio.ndim == 3:
+            audio = audio[0, 0]
+        elif audio.ndim == 2:
+            audio = audio[0]
+        else:
+            raise RuntimeError(f"Unexpected audio tensor shape for {name}: {audio.shape}")
+        if audio.size < sample_rate // 2 or not np.isfinite(audio).all():
+            raise RuntimeError(f"Invalid audio generated for speaker {name}.")
+        clips.append(audio.astype(np.float32, copy=False))
+        print(f"Speaker {speaker_id} ({name}): {audio.size / sample_rate:.2f} seconds")
+
+    parts: list[np.ndarray] = []
+    for index, clip in enumerate(clips):
+        parts.append(clip)
+        if index < len(clips) - 1:
+            parts.append(silence)
+    combined = np.concatenate(parts)
 
     with tempfile.TemporaryDirectory(prefix="ali-vits-") as temp_dir:
-        temp = Path(temp_dir)
-        wav_paths: list[Path] = []
-
-        for index, (speaker_id, speaker_name) in enumerate(speakers):
-            wav_path = temp / f"speaker-{speaker_id}.wav"
-            print(f"Synthesizing speaker_id={speaker_id}, label={speaker_name}")
-            synthesize_one(voice, speaker_id, FA_ORDINALS[index], wav_path)
-            if not wav_path.is_file() or wav_path.stat().st_size < 1000:
-                raise RuntimeError(f"No valid WAV generated for speaker {speaker_id}.")
-            wav_paths.append(wav_path)
-
-        combined_wav = temp / "speaker-comparison.wav"
-        sample_rate = combine_wavs(wav_paths, combined_wav)
-
+        wav_path = Path(temp_dir) / "speaker-comparison.wav"
+        sf.write(wav_path, combined, sample_rate, subtype="PCM_16")
+        speaker_order = ", ".join(f"{sid}:{name}" for name, sid in speakers)
         attribution = (
-            "Persian TTS by Ali Fathi; model weights CC BY 4.0. "
-            "Attribution and dataset credits: see MODEL_ATTRIBUTION_ALI_VITS.md. "
-            "https://huggingface.co/alifthi/persian-TTS"
+            "Persian VITS TTS — created by Ali Fathi (CC BY 4.0). "
+            "Dataset credits: LibriTTS-R and FLEURS where applicable. "
+            f"Speaker order: {speaker_order}"
         )
         subprocess.run(
             [
                 "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(combined_wav),
-                "-codec:a", "libmp3lame", "-b:a", "160k",
+                "-i", str(wav_path), "-codec:a", "libmp3lame", "-b:a", "160k",
                 "-metadata", "artist=Ali Fathi",
                 "-metadata", f"comment={attribution}",
                 str(OUTPUT),
@@ -141,12 +126,9 @@ def main() -> None:
         )
 
     if not OUTPUT.is_file() or OUTPUT.stat().st_size < 1000:
-        raise RuntimeError("MP3 generation failed.")
-    print(f"Sample rate: {sample_rate} Hz")
-    print(f"MP3 created: {OUTPUT.stat().st_size:,} bytes")
-    print("Speaker order:")
-    for speaker_id, speaker_name in speakers:
-        print(f"  {speaker_id}: {speaker_name}")
+        raise RuntimeError("The comparison MP3 was not created.")
+    print(f"MP3 bytes: {OUTPUT.stat().st_size}")
+    print(f"Speaker order: {speaker_order}")
 
 
 if __name__ == "__main__":
