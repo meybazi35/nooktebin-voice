@@ -22,8 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        noise_scale: ["0.0", "0.10", "0.20"]
     steps:
       - name: Checkout experimental branch
         uses: actions/checkout@v4
@@ -43,14 +41,14 @@ jobs:
       - name: Synthesize with Ali Fathi M40 only
         env:
           TTS_SPEAKER: ${{ inputs.speaker || 'psd_M40' }}
-          TTS_NOISE_SCALE: ${{ matrix.noise_scale }}
+          TTS_NOISE_SCALE: "0.0"
           TTS_LENGTH_SCALE: "1.05"
           TTS_PAUSE_MS: "180"
-        run: PYTHONPATH=/tmp/alifthi-persian-tts python tts.py --out "m40-noise-${{ matrix.noise_scale }}.mp3"
+        run: PYTHONPATH=/tmp/alifthi-persian-tts python tts.py --out "m40-paragraph-test.mp3"
       - name: Upload MP3 only
         uses: actions/upload-artifact@v4
         with:
-          name: ali-fathi-m40-noise-${{ matrix.noise_scale }}
-          path: m40-noise-${{ matrix.noise_scale }}.mp3
+          name: ali-fathi-m40-paragraph-test
+          path: m40-paragraph-test.mp3
           if-no-files-found: error
           retention-days: 7
