@@ -3,19 +3,49 @@ name: Render Persian Narration MP3
 on:
   workflow_dispatch:
     inputs:
+      provider:
+        description: "TTS engine (Edge is the free fallback)"
+        type: choice
+        required: true
+        default: "edge"
+        options:
+          - edge
+          - elevenlabs
       voice:
-        description: "Persian male voice"
+        description: "Edge TTS voice"
         required: true
         default: "fa-IR-FaridNeural"
       rate:
-        description: "Speech rate"
+        description: "Edge TTS speech rate"
         required: true
         default: "+20%"
+      elevenlabs_voice_id:
+        description: "ElevenLabs voice ID (required only for ElevenLabs)"
+        required: false
+        type: string
+      elevenlabs_model_id:
+        description: "ElevenLabs model"
+        required: true
+        default: "eleven_v4"
+        type: choice
+        options:
+          - eleven_v4
+          - eleven_multilingual_v2
+      stability:
+        description: "ElevenLabs stability (0.0 to 1.0)"
+        required: true
+        default: "0.55"
+        type: string
+      similarity:
+        description: "ElevenLabs similarity boost (0.0 to 1.0)"
+        required: true
+        default: "0.80"
+        type: string
       remove_diacritics:
-        description: "Remove vowel marks"
+        description: "Remove Arabic/Persian vowel marks"
         type: boolean
         required: true
-        default: false
+        default: true
   push:
     paths:
       - "narration.txt"
@@ -35,20 +65,29 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install TTS dependency
+      - name: Install Edge TTS dependency
         run: python -m pip install --upgrade edge-tts
+      - name: Validate Python syntax
+        run: python -m py_compile tts.py
       - name: Normalize Persian text and synthesize voice
         env:
+          TTS_PROVIDER: ${{ inputs.provider || 'edge' }}
           TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
           TTS_RATE: ${{ inputs.rate || '+20%' }}
           TTS_REMOVE_DIACRITICS: ${{ inputs.remove_diacritics == true && 'true' || 'false' }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ inputs.elevenlabs_voice_id }}
+          ELEVENLABS_MODEL_ID: ${{ inputs.elevenlabs_model_id || 'eleven_v4' }}
+          ELEVENLABS_STABILITY: ${{ inputs.stability || '0.55' }}
+          ELEVENLABS_SIMILARITY: ${{ inputs.similarity || '0.80' }}
         run: python tts.py
       - name: Upload narration files
         uses: actions/upload-artifact@v4
         with:
-          name: nooktebin-narration-mp3
+          name: nooktebin-narration-${{ inputs.provider || 'edge' }}
           path: |
             narration.mp3
             narration.cleaned.txt
+            narration.provider.txt
           if-no-files-found: error
           retention-days: 7
