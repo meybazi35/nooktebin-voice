@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       voice:
-        description: 'گوینده فارسی (مرد: fa-IR-FaridNeural | زن: fa-IR-DilaraNeural)'
+        description: 'گوینده edge-tts (مرد: fa-IR-FaridNeural | زن: fa-IR-DilaraNeural)'
         required: true
         default: 'fa-IR-FaridNeural'
       rate:
@@ -14,9 +14,6 @@ on:
   push:
     paths:
       - 'narration.txt'
-
-permissions:
-  contents: write
 
 jobs:
   build-audio:
@@ -30,14 +27,28 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install edge-tts
-        run: pip install edge-tts
+      - name: Install TTS packages
+        run: pip install edge-tts gTTS
 
       - name: Synthesize Persian voiceover
+        env:
+          TTS_VOICE: ${{ inputs.voice || 'fa-IR-FaridNeural' }}
+          TTS_RATE: ${{ inputs.rate || '+0%' }}
         run: |
-          VOICE="${{ github.event.inputs.voice || 'fa-IR-FaridNeural' }}"
-          RATE="${{ github.event.inputs.rate || '+0%' }}"
-          edge-tts --voice "$VOICE" --rate="$RATE" --file narration.txt --write-media narration.mp3
+          rm -f narration.mp3
+          edge-tts --voice "$TTS_VOICE" --rate="$TTS_RATE" --file narration.txt --write-media narration.mp3 || true
+
+          SIZE=$(stat -c%s narration.mp3 2>/dev/null || echo 0)
+          echo "edge-tts file size: $SIZE bytes"
+
+          if [ "$SIZE" -lt 2048 ]; then
+            echo "Falling back to gTTS..."
+            python -c "from gtts import gTTS; txt=open('narration.txt', encoding='utf-8').read().strip(); gTTS(text=txt, lang='fa').save('narration.mp3')"
+          fi
+
+          FINAL_SIZE=$(stat -c%s narration.mp3 2>/dev/null || echo 0)
+          echo "Final MP3 size: $FINAL_SIZE bytes"
+          test "$FINAL_SIZE" -gt 2048
 
       - name: Upload audio artifact
         uses: actions/upload-artifact@v4
