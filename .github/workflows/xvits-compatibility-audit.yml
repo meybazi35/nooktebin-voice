@@ -1,0 +1,45 @@
+name: Ali VITS x-VITS compatibility audit
+
+on:
+  push:
+    branches:
+      - ali-xvits-prosody-feasibility
+    paths:
+      - scripts/xvits_compatibility_audit.py
+      - scripts/audit_m40_dataset.py
+      - .github/workflows/xvits-compatibility-audit.yml
+  pull_request:
+    branches:
+      - ali-vits-edge-prosody-lab
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install audit dependencies
+        run: |
+          python -m pip install --upgrade huggingface_hub safetensors requests
+          python -m pip install --only-binary=:all: numpy==2.2.6
+          python -c "import numpy; print('NumPy', numpy.__version__)"
+      - name: Fetch x-VITS source
+        run: git clone --depth 1 https://github.com/femelo/x-vits /tmp/x-vits
+      - name: Audit Ali Fathi artifacts against x-VITS
+        run: python scripts/xvits_compatibility_audit.py /tmp/x-vits
+      - name: Audit M40 speaker-specific data availability
+        run: python scripts/audit_m40_dataset.py
+      - name: Upload audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: ali-xvits-m40-audit-reports
+          path: |
+            xvits-compatibility-report.json
+            m40-speaker-data-audit.json
+          retention-days: 7
