@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Normalize Persian narration and render it with Microsoft Edge TTS.
 
-The source narration.txt is never modified. The normalized text is written to
-narration.cleaned.txt for inspection, and the audio is written to narration.mp3.
+The original narration.txt is preserved. The cleaned text is saved separately.
 """
 from __future__ import annotations
 
@@ -21,41 +20,30 @@ OUTPUT = ROOT / "narration.mp3"
 
 VOICE = os.getenv("TTS_VOICE", "fa-IR-FaridNeural")
 RATE = os.getenv("TTS_RATE", "-3%")
-REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "true").lower() in {
+REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "false").lower() in {
     "1", "true", "yes", "on"
 }
 
-# Persian and Arabic variants that should be made consistent for Persian TTS.
 CHAR_MAP = str.maketrans({
-    "ي": "ی",
-    "ى": "ی",
-    "ك": "ک",
-    "ۀ": "ه",
-    "ة": "ه",
-    "ـ": "",
+    "ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه", "ة": "ه", "ـ": "",
 })
-
-DIACRITICS = re.compile("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]")
-MULTIPLE_PUNCTUATION = re.compile(r"([،؛.!؟])(?:\\s*[,،؛.!؟])+")
-SPACE_BEFORE_PUNCTUATION = re.compile(r"\\s+([،؛.!؟])")
-MULTIPLE_SPACES = re.compile(r"[ \\t]+")
+DIACRITICS = re.compile(r"[\u064B-\u065F\u0670\u06D6-\u06ED]")
+MULTIPLE_PUNCTUATION = re.compile(r"([،؛.!؟])(?:\s*[,،؛.!؟])+")
+SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([،؛.!؟])")
+MULTIPLE_SPACES = re.compile(r"[ \t]+")
 
 
 def normalize_persian(text: str) -> str:
-    text = unicodedata.normalize("NFC", text)
-    text = text.translate(CHAR_MAP)
-
-    # Strip decorative/over-applied vowel marks by default. Set
-    # TTS_REMOVE_DIACRITICS=false if explicit marks are needed for a word.
+    text = unicodedata.normalize("NFC", text).translate(CHAR_MAP)
     if REMOVE_DIACRITICS:
         text = DIACRITICS.sub("", text)
 
-    text = text.replace("\\r\\n", "\\n").replace("\\r", "\\n")
-    text = re.sub(r"[ \\t]*\\n[ \\t]*", "\\n", text)
-    text = MULTIPLE_PUNCTUATION.sub(r"\\1", text)
-    text = SPACE_BEFORE_PUNCTUATION.sub(r"\\1", text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"[ \t]*\n[ \t]*", "\n", text)
+    text = MULTIPLE_PUNCTUATION.sub(r"\1", text)
+    text = SPACE_BEFORE_PUNCTUATION.sub(r"\1", text)
     text = MULTIPLE_SPACES.sub(" ", text)
-    text = re.sub(r"\\n{3,}", "\\n\\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
@@ -68,7 +56,7 @@ async def main() -> None:
     if not cleaned:
         raise ValueError("Narration is empty after text normalization.")
 
-    CLEANED.write_text(cleaned + "\\n", encoding="utf-8")
+    CLEANED.write_text(cleaned + "\n", encoding="utf-8")
     await edge_tts.Communicate(
         text=cleaned,
         voice=VOICE,
