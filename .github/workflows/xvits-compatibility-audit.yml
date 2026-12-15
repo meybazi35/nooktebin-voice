@@ -7,6 +7,9 @@ on:
     paths:
       - scripts/xvits_compatibility_audit.py
       - .github/workflows/xvits-compatibility-audit.yml
+  pull_request:
+    branches:
+      - ali-vits-edge-prosody-lab
 
 permissions:
   contents: read
@@ -21,7 +24,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install audit dependencies
-        run: python -m pip install --upgrade huggingface_hub safetensors
+        run: python -m pip install --upgrade huggingface_hub safetensors numpy
       - name: Fetch x-VITS source
         run: git clone --depth 1 https://github.com/femelo/x-vits /tmp/x-vits
       - name: Audit Ali Fathi artifacts against x-VITS
