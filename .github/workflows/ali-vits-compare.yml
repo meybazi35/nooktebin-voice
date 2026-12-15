@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - ali-vits-narration-integration
+      - ali-vits-audio-quality-lab
     paths:
       - narration.txt
       - tts.py
