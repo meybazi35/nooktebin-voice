@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one MP3 comparing the four male speakers in Ali Fathi Persian VITS."""
+"""Create one MP3 comparing every speaker in Ali Fathi's Persian VITS model."""
 from __future__ import annotations
 
 import shutil
@@ -11,10 +11,9 @@ from pathlib import Path
 from piper_tts import PiperVoice, SynthesisConfig
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = ROOT / ".cache" / "ali-vits" / "model.onnx"
+MODEL = ROOT / ".cache" / "ali-vits" / "onnx" / "model.onnx"
 OUTPUT = ROOT / "speaker-comparison.mp3"
 
-# A short Persian passage chosen to expose several project pronunciation cases.
 TEST_TEXT = (
     "رشدِ مرکب با قضاوتِ درست و انتخاب‌های کوچک شکل می‌گیرد. "
     "به‌محض اینکه موجودی صندوق به حد نصاب برسد، می‌توانی یک داراییِ کوچک و مولد بخری. "
@@ -23,25 +22,35 @@ TEST_TEXT = (
     "مبلغ یک میلیون و دویست هزار تومان و بیست و هشت میلیون و نهصد هزار تومان است."
 )
 
-# These four IDs are the Persian-Speech-Dataset male speakers listed in the model config.
-SPEAKERS = (
-    (3, "psd_M04"),
-    (4, "psd_M12"),
-    (5, "psd_M27"),
-    (6, "psd_M40"),
-)
+FA_ORDINALS = ("اول", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم")
 
 
-def synthesize_one(voice: PiperVoice, speaker_id: int, wav_path: Path) -> None:
+def get_speakers(voice: PiperVoice) -> list[tuple[int, str]]:
+    """Read the actual speaker map; never assume IDs or genders."""
+    speaker_map = dict(getattr(voice.config, "speaker_id_map", {}) or {})
+    if speaker_map:
+        return sorted(
+            ((int(speaker_id), str(name)) for name, speaker_id in speaker_map.items()),
+            key=lambda item: item[0],
+        )
+
+    count = int(getattr(voice.config, "num_speakers", 1) or 1)
+    return [(speaker_id, f"speaker_{speaker_id}") for speaker_id in range(count)]
+
+
+def synthesize_one(
+    voice: PiperVoice, speaker_id: int, ordinal: str, wav_path: Path
+) -> None:
     config = SynthesisConfig(
         speaker_id=speaker_id,
-        length_scale=1.05,
+        length_scale=1.08,
         noise_scale=0.667,
         noise_w_scale=0.8,
-        sentence_silence=0.45,
+        sentence_silence=0.35,
     )
+    text = f"نمونهٔ شمارهٔ {ordinal}. {TEST_TEXT}"
     with wave.open(str(wav_path), "wb") as wav_file:
-        voice.synthesize_wav(TEST_TEXT, wav_file, syn_config=config)
+        voice.synthesize_wav(text, wav_file, syn_config=config)
 
 
 def combine_wavs(paths: list[Path], destination: Path) -> int:
@@ -64,7 +73,8 @@ def combine_wavs(paths: list[Path], destination: Path) -> int:
     if reference is None:
         raise RuntimeError("No speaker audio was generated.")
 
-    silence_frames = int(reference.framerate * 1.1)
+    # Add a short pause between speaker samples.
+    silence_frames = int(reference.framerate * 1.4)
     silence = b"\x00" * silence_frames * reference.nchannels * reference.sampwidth
 
     with wave.open(str(destination), "wb") as output:
@@ -82,31 +92,41 @@ def combine_wavs(paths: list[Path], destination: Path) -> int:
 def main() -> None:
     if not MODEL.is_file() or MODEL.stat().st_size < 10_000_000:
         raise FileNotFoundError(f"Ali VITS ONNX model is missing or incomplete: {MODEL}")
+    if not MODEL.with_name(MODEL.name + ".json").is_file():
+        raise FileNotFoundError("The matching Piper ONNX JSON configuration is missing.")
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg is required to create the requested MP3.")
 
-    print(f"Loading Ali Fathi Persian VITS: {MODEL.stat().st_size:,} bytes")
+    print(f"Ali VITS ONNX size: {MODEL.stat().st_size:,} bytes")
     voice = PiperVoice.load(str(MODEL))
-    print("Model speakers:", voice.config.speaker_id_map)
+    speakers = get_speakers(voice)
+    if not speakers:
+        raise RuntimeError("No speakers were found in the model configuration.")
+    if len(speakers) > len(FA_ORDINALS):
+        raise RuntimeError(f"Unexpected speaker count: {len(speakers)}")
+
+    print(f"Sample rate: {voice.config.sample_rate} Hz")
+    print(f"Detected {len(speakers)} speaker(s): {speakers}")
 
     with tempfile.TemporaryDirectory(prefix="ali-vits-") as temp_dir:
         temp = Path(temp_dir)
         wav_paths: list[Path] = []
-        for speaker_id, speaker_name in SPEAKERS:
-            wav_path = temp / f"{speaker_name}.wav"
-            print(f"Synthesizing speaker {speaker_id}: {speaker_name}")
-            synthesize_one(voice, speaker_id, wav_path)
+
+        for index, (speaker_id, speaker_name) in enumerate(speakers):
+            wav_path = temp / f"speaker-{speaker_id}.wav"
+            print(f"Synthesizing speaker_id={speaker_id}, label={speaker_name}")
+            synthesize_one(voice, speaker_id, FA_ORDINALS[index], wav_path)
             if not wav_path.is_file() or wav_path.stat().st_size < 1000:
-                raise RuntimeError(f"No valid WAV generated for {speaker_name}.")
+                raise RuntimeError(f"No valid WAV generated for speaker {speaker_id}.")
             wav_paths.append(wav_path)
 
         combined_wav = temp / "speaker-comparison.wav"
         sample_rate = combine_wavs(wav_paths, combined_wav)
 
         attribution = (
-            "Persian TTS model by Ali Fathi (CC BY 4.0); "
-            "trained using commercially permitted datasets. "
-            "Model: https://huggingface.co/alifthi/persian-TTS"
+            "Persian TTS by Ali Fathi; model weights CC BY 4.0. "
+            "Attribution and dataset credits: see MODEL_ATTRIBUTION_ALI_VITS.md. "
+            "https://huggingface.co/alifthi/persian-TTS"
         )
         subprocess.run(
             [
@@ -124,7 +144,9 @@ def main() -> None:
         raise RuntimeError("MP3 generation failed.")
     print(f"Sample rate: {sample_rate} Hz")
     print(f"MP3 created: {OUTPUT.stat().st_size:,} bytes")
-    print("Speaker order: " + ", ".join(name for _, name in SPEAKERS))
+    print("Speaker order:")
+    for speaker_id, speaker_name in speakers:
+        print(f"  {speaker_id}: {speaker_name}")
 
 
 if __name__ == "__main__":
