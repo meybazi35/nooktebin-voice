@@ -44,9 +44,11 @@ def resolve_speaker(mapping: dict[str, int], requested: str) -> tuple[str, int]:
 
 
 def split_text(text: str) -> list[str]:
-    # Preserve punctuation on each segment so the Persian frontend can use it.
-    parts = re.findall(r"[^،؛؟.!\n]+[،؛؟.!]?|[^\s]", text)
-    return [p.strip() for p in parts if p.strip()]
+    # Synthesize each complete paragraph as one utterance. Splitting at every
+    # punctuation mark resets the VITS prosody repeatedly and can create a
+    # bright/ringing pitch onset at the start of each fragment.
+    paragraphs = re.split(r"\n\s*\n+", text.strip())
+    return [p.strip().replace("\n", " ") for p in paragraphs if p.strip()]
 
 
 def main() -> None:
@@ -106,7 +108,7 @@ def main() -> None:
         audio = np.asarray(result, dtype=np.float32).reshape(-1)
         if audio.size:
             rendered.append(audio)
-            if index < len(segments) - 1 and re.search(r"[،؛؟.!]$", segment):
+            if index < len(segments) - 1:
                 rendered.append(pause)
 
     if not rendered:
