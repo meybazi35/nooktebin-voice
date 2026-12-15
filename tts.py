@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Normalize Persian narration and render it with Microsoft Edge TTS.
-
-The original narration.txt is preserved. The cleaned text is saved separately.
-"""
+"""Normalize Persian narration and render it with Microsoft Edge TTS."""
 from __future__ import annotations
 
 import asyncio
@@ -19,8 +16,9 @@ CLEANED = ROOT / "narration.cleaned.txt"
 OUTPUT = ROOT / "narration.mp3"
 
 VOICE = os.getenv("TTS_VOICE", "fa-IR-FaridNeural")
-RATE = os.getenv("TTS_RATE", "-3%")
-REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "false").lower() in {
+# A modest speed increase: faster, while keeping Persian consonants intelligible.
+RATE = os.getenv("TTS_RATE", "+12%")
+REMOVE_DIACRITICS = os.getenv("TTS_REMOVE_DIACRITICS", "true").lower() in {
     "1", "true", "yes", "on"
 }
 
