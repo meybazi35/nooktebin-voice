@@ -1,4 +1,5 @@
 # Automated checks run before every narration render.
+# Trigger note: keep narration renders available on watched source changes.
 name: Render Persian Narration MP3
 
 on:
