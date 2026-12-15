@@ -44,6 +44,21 @@ def fetch_split(split: str) -> list[dict]:
     return rows
 
 
+def collect_durations(value) -> list[float]:
+    """Find duration values in nested HF audio feature payloads."""
+    found: list[float] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in {"duration", "duration_seconds", "length_seconds"} and isinstance(item, (int, float)):
+                found.append(float(item))
+            elif isinstance(item, (dict, list)):
+                found.extend(collect_durations(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(collect_durations(item))
+    return found
+
+
 def main() -> None:
     report = {
         "dataset": DATASET,
@@ -57,10 +72,14 @@ def main() -> None:
         matches = [r for r in source_rows if str(r.get("speaker_id", "")).upper() == SPEAKER]
         durations = []
         for row in matches:
-            audio = row.get("audio") or {}
-            duration = audio.get("duration")
-            if duration is not None:
-                durations.append(float(duration))
+            # Some dataset-viewer configurations expose audio as a list of
+            # clips rather than a single object. Walk either representation.
+            row_durations = collect_durations(row.get("audio"))
+            if not row_durations:
+                row_durations = collect_durations(row)
+            if row_durations:
+                # A row may contain multiple clips; count all reported clips.
+                durations.extend(row_durations)
         report["splits"][split] = {
             "rows_scanned": len(source_rows),
             "speaker_rows": len(matches),
@@ -73,7 +92,7 @@ def main() -> None:
         all_matches.extend(matches)
 
     total_seconds = sum(
-        float((r.get("audio") or {}).get("duration") or 0)
+        sum(collect_durations(r.get("audio")) or collect_durations(r))
         for r in all_matches
     )
     report["total"] = {
