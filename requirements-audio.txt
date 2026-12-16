@@ -1,0 +1,1 @@
+numpy>=1.26,<3\nscipy>=1.11,<2\nsoundfile>=0.12,<1\npyloudnorm>=0.1.1,<1\n
