@@ -1,0 +1,71 @@
+name: Polish narration audio
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_path:
+        description: "Path to source audio committed to audio-input/ (for example audio-input/narration.mp3)"
+        required: true
+        default: "audio-input/narration.mp3"
+        type: string
+      highpass:
+        description: "Low-cut frequency in Hz (0 disables)"
+        required: true
+        default: "70"
+        type: string
+      presence_db:
+        description: "Presence adjustment in dB (-2 to +2)"
+        required: true
+        default: "0.5"
+        type: string
+      target_lufs:
+        description: "Integrated loudness target (0 disables)"
+        required: true
+        default: "-16"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout audio branch
+        uses: actions/checkout@v4
+        with:
+          ref: audio-postprocess-lab
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install audio dependencies
+        run: python -m pip install -r requirements-audio.txt
+      - name: Validate source file
+        env:
+          INPUT_PATH: ${{ inputs.input_path }}
+        run: |
+          test -f "$INPUT_PATH" || { echo "Missing source audio: $INPUT_PATH"; exit 1; }
+      - name: Process narration
+        env:
+          INPUT_PATH: ${{ inputs.input_path }}
+          HIGHPASS: ${{ inputs.highpass }}
+          PRESENCE_DB: ${{ inputs.presence_db }}
+          TARGET_LUFS: ${{ inputs.target_lufs }}
+        run: |
+          python process_audio.py "$INPUT_PATH" \
+            --output narration_polished.wav \
+            --highpass "$HIGHPASS" \
+            --presence-db "$PRESENCE_DB" \
+            --target-lufs "$TARGET_LUFS"
+      - name: Upload processed audio
+        uses: actions/upload-artifact@v4
+        with:
+          name: nooktebin-polished-narration
+          path: narration_polished.wav
+          if-no-files-found: error
+          retention-days: 7
