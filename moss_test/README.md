@@ -12,7 +12,7 @@ This folder is an isolated experiment for evaluating the official `OpenMOSS-Team
 
 ## Hardware reality
 
-The official checkpoint is an 8B-parameter BF16 model (about 17 GB of model files). It is not available through a Hugging Face Inference Provider at the time this experiment was prepared. Use a CUDA GPU with sufficient VRAM; 24 GB or more is a sensible starting point, not a guarantee. A CPU-only phone or ordinary GitHub-hosted runner is not a realistic inference target for this checkpoint.
+The official checkpoint is an 8B-parameter BF16 model (about 17 GB of model files). It is not available through a Hugging Face Inference Provider at the time this experiment was prepared. For this PyTorch runner, use a CUDA GPU with sufficient VRAM; 24 GB or more is a sensible starting point, not a guarantee. The upstream project also documents a separate quantized GGUF/llama.cpp route with low-memory and CPU-only configurations, but that is a different runner and has not yet been wired into this test. A CPU-only phone or ordinary GitHub-hosted runner is not a realistic inference target for this checkpoint.
 
 ## Install
 
@@ -21,7 +21,7 @@ Use a clean Python 3.12 environment. Follow the upstream install instructions be
 ```bash
 git clone https://github.com/OpenMOSS/MOSS-TTS.git
 cd MOSS-TTS
-pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .
+pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e ".[torch-runtime]"
 cd ..
 ```
 
@@ -34,7 +34,7 @@ python moss_test/run_moss.py
 Optional arguments:
 
 ```bash
-python moss_test/run_moss.py --text-file narration.txt --output moss_test/outputs/persian-test.wav
+python moss_test/run_moss.py --text-file moss_test/test_15s_fa.txt --duration-tokens 188 --output moss_test/outputs/persian-test.wav
 python moss_test/run_moss.py --text "این یک آزمون کوتاه برای وضوح تلفظ فارسی است."
 ```
 
