@@ -20,7 +20,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--text-file", type=Path, default=DEFAULT_TEXT)
     parser.add_argument("--text", type=str, default=None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--duration-tokens", type=int, default=325,
+    parser.add_argument("--duration-tokens", type=int, default=188,
                         help="MOSS duration-control token target; tune after measuring actual WAV duration.")
     parser.add_argument("--max-new-tokens", type=int, default=4096)
     parser.add_argument("--allow-cpu", action="store_true",
@@ -102,7 +102,7 @@ def main() -> None:
 
     audio = decoded[0].audio_codes_list[0].detach().cpu()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    torchaudio.save(str(args.output), audio.unsqueeze(0), processor.model_config.sampling_rate)
+    torchaudio.save(str(args.output), audio.unsqueeze(0).to(torch.float32), processor.model_config.sampling_rate)
 
     info = torchaudio.info(str(args.output))
     duration = info.num_frames / info.sample_rate
