@@ -56,3 +56,15 @@ Do not infer success from successful model loading or a valid WAV file. Human li
 - Model card: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-v1.5
 - Source repository: https://github.com/OpenMOSS/MOSS-TTS
 - Model license shown on Hugging Face: Apache-2.0. Re-check the current model card and repository license before commercial deployment.
+
+## Alternate runner: quantized v1.5 through CrispASR
+
+For a more practical free-GPU test, use the separate notebook:
+
+- [Open MOSS-TTS v1.5 Persian 15s — CrispASR Colab](https://colab.research.google.com/github/meybazi35/nooktebin-voice/blob/test/moss-tts-v1-5/moss_test/MOSS_TTS_15s_CrispASR_Colab.ipynb)
+
+This uses CrispASR's `moss-tts` backend and a Q4 MOSS-TTS-v1.5 backbone with its codec companion. It is still the v1.5 model, but quantized; it is not the official BF16 PyTorch execution path. The documented first-run download is roughly 5 GB for the backbone plus 3.5 GB for the codec. A GPU around 14–16 GB VRAM is the intended test target; free GPU availability is not guaranteed. The notebook stops if the detected GPU is below 14 GB.
+
+The test is direct Persian TTS (`-l fa`), without reference audio or voice cloning. It requests about 15 seconds using `--tokens 188`. Actual duration must be measured from the WAV, then the audio must be listened to and scored for Persian pronunciation, consonants, naturalness, rhythm and pauses. A successful WAV file alone does not mean the voice passed evaluation.
+
+CrispASR and the converted weights are third-party components. Review their current licenses and provenance before any commercial deployment.
